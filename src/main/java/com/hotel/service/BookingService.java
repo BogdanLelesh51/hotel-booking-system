@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class BookingService {
+    // This comment intentionally exceeds the maximum permitted line length in the Checkstyle configuration to demonstrate an unsuccessful Jenkins pipeline execution.
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BookingService.class);
 
