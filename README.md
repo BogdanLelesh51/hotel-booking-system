@@ -1,3 +1,24 @@
+# Hotel Booking System
+
+## ЛР №6 — Prometheus и Grafana, вариант 7
+
+Реализация и инструкция защиты: [LAB6.md](LAB6.md).
+Добавлены Micrometer, HTTP `/metrics`, реальные счётчики бронирований и 8 панелей Grafana.
+
+```bash
+mvn verify
+./scripts/start-monitoring.sh
+python3 scripts/verify-monitoring.py
+./scripts/stop-monitoring.sh
+```
+
+Приложение: http://localhost:8081 · Prometheus: http://localhost:9090/targets ·
+Grafana: http://localhost:3000/d/hotel-monitoring.
+В актуальной версии 9 тестов. Перед `mvn clean` сначала остановите стек:
+данные и логи мониторинга находятся в `target/monitoring`.
+
+Ниже — сведения предыдущих лабораторных работ.
+
 # Лабораторная работа №2 — вариант 7 «Отель»
 
 ## ЛР №5 — Checkstyle и Logging

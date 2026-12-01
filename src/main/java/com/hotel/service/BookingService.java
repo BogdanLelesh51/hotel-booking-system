@@ -1,6 +1,9 @@
 package com.hotel.service;
 
 import com.hotel.model.Booking;
+import com.hotel.monitoring.BookingMetrics;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.hotel.repository.BookingRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,43 +14,60 @@ public class BookingService {
 
     private final BookingRepository repository;
 
+    private final BookingMetrics metrics;
+
     public BookingService(BookingRepository repository) {
-        this.repository = repository;
+        this(repository, new SimpleMeterRegistry());
     }
 
-    public void createBooking(Booking booking) {
+    public BookingService(BookingRepository repository, MeterRegistry registry) {
+        this.repository = repository;
+        this.metrics = new BookingMetrics(registry);
+    }
 
-        if (booking == null) {
-            LOGGER.error("Booking operation failed: received null booking");
-            throw new IllegalArgumentException("Booking must not be null");
-        }
-
-        LOGGER.info("Booking request received for room {}", booking.getRoom().getNumber());
-
-        for (Booking existingBooking : repository.findAll()) {
-
-            boolean sameRoom = existingBooking.getRoom().getNumber() == booking.getRoom().getNumber();
-
-            boolean datesOverlap = booking.getStartDate().isBefore(existingBooking.getEndDate())
-                    && booking.getEndDate().isAfter(existingBooking.getStartDate());
-
-            if (sameRoom && datesOverlap) {
+    public synchronized void createBooking(Booking booking) {
+        long started = System.nanoTime();
+        metrics.attempt();
+        try {
+            validate(booking);
+            LOGGER.info("Booking request received for room {}", booking.getRoom().getNumber());
+            if (isOccupied(booking)) {
+                metrics.conflict();
                 LOGGER.warn("Room {} is already booked for the requested dates", booking.getRoom().getNumber());
-                throw new IllegalStateException("Room is already booked for these dates");
+                throw new RoomOccupiedException();
+            }
+            repository.save(booking);
+            metrics.success();
+            LOGGER.info("Booking created successfully: room {}, guest {}",
+                    booking.getRoom().getNumber(), booking.getGuest().getName());
+        } catch (RoomOccupiedException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            metrics.error();
+            LOGGER.error("Booking operation failed", e);
+            throw e;
+        } finally {
+            metrics.duration(System.nanoTime() - started);
+        }
+    }
+
+    private void validate(Booking booking) {
+        if (booking == null || booking.getRoom() == null || booking.getGuest() == null
+                || booking.getStartDate() == null || booking.getEndDate() == null
+                || !booking.getStartDate().isBefore(booking.getEndDate())) {
+            throw new IllegalArgumentException("Booking, guest, room and a valid date range are required");
+        }
+    }
+
+    private boolean isOccupied(Booking booking) {
+        for (Booking existing : repository.findAll()) {
+            boolean sameRoom = existing.getRoom().getNumber() == booking.getRoom().getNumber();
+            boolean overlap = booking.getStartDate().isBefore(existing.getEndDate())
+                    && booking.getEndDate().isAfter(existing.getStartDate());
+            if (sameRoom && overlap) {
+                return true;
             }
         }
-
-        try {
-            repository.save(booking);
-            LOGGER.info(
-                    "Booking created successfully: room {}, guest {}",
-                    booking.getRoom().getNumber(),
-                    booking.getGuest().getName()
-            );
-        } catch (RuntimeException e) {
-            LOGGER.error("Booking operation failed while saving booking for room {}",
-                    booking.getRoom().getNumber(), e);
-            throw e;
-        }
+        return false;
     }
 }

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Отель — мониторинг бронирований</title>
+<style>
+body{font:18px system-ui;max-width:900px;margin:60px auto;padding:0 24px;color:#182538;background:#f5f7fb}
+button,a{font:inherit}button{padding:14px 20px;margin:6px;border:1px solid #aebbd0;border-radius:8px;cursor:pointer;background:white}
+button:focus-visible,a:focus-visible{outline:3px solid #2468db}pre{background:white;padding:20px;overflow:auto;line-height:1.6;border-radius:8px}
+nav{display:flex;gap:24px;flex-wrap:wrap}#result{min-height:3em}h1{font-size:32px}
+</style>
+<h1>Мониторинг бронирований отеля</h1>
+<p>Создайте бронирование, затем попробуйте занять тот же номер или передать некорректные данные.</p>
+<div>
+<button data-action="success">Создать бронирование · INFO</button>
+<button data-action="conflict">Занятый номер · WARN</button>
+<button data-action="error">Ошибка операции · ERROR</button>
+</div>
+<p id="result" role="status" aria-live="polite">Ожидание операции. Счётчики начинаются с нуля при запуске приложения.</p>
+<nav><a href="/metrics">Метрики приложения</a><a href="http://localhost:9090/targets">Prometheus Targets</a>
+<a href="http://localhost:3000/d/hotel-monitoring">Grafana Dashboard</a></nav>
+<h2>Текущие показатели приложения</h2>
+<pre id="metrics" aria-label="Текущие метрики"></pre>
+<p>Общее число попыток = успехи + конфликты + ошибки выполнения. Общий счётчик ошибок включает конфликты.
+Prometheus опрашивает приложение каждые 5 секунд; Grafana обновляется каждые 5 секунд.</p>
+<script>
+async function refresh(){try{const r=await fetch('/metrics');if(!r.ok)throw Error(r.status);
+const text=await r.text();document.querySelector('#metrics').textContent=text.split('\n').filter(
+x=>/^(application_operations|hotel_bookings_total|hotel_booking_conflicts_total)/.test(x)).join('\n');
+}catch(e){document.querySelector('#metrics').textContent='Метрики недоступны: '+e.message}}
+document.querySelectorAll('button').forEach(button=>button.addEventListener('click',async()=>{
+button.disabled=true;try{const r=await fetch('/demo/'+button.dataset.action,{method:'POST'});
+document.querySelector('#result').textContent='HTTP '+r.status+': '+await r.text();await refresh();
+}catch(e){document.querySelector('#result').textContent='Не удалось выполнить запрос: '+e.message}
+finally{button.disabled=false}}));refresh();setInterval(refresh,2000);
+</script>
+</html>

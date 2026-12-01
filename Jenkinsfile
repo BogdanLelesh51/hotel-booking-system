@@ -44,7 +44,11 @@ pipeline {
     }
 
     post {
+        always {
+            junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+        }
         success {
+            archiveArtifacts artifacts: 'target/*.jar,target/lib/*.jar', fingerprint: true
             echo 'Pipeline завершен успешно: Build -> Static Analysis -> Test -> Package -> Verify JAR'
         }
         failure {

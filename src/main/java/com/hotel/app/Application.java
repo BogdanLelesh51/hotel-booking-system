@@ -1,6 +1,7 @@
 package com.hotel.app;
 
 import com.hotel.model.Booking;
+import com.hotel.monitoring.MonitoringServer;
 import com.hotel.model.Guest;
 import com.hotel.model.Room;
 import com.hotel.repository.BookingRepository;
@@ -14,7 +15,14 @@ import java.util.Properties;
 
 public class Application {
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
+        if (args.length > 0 && "--monitor".equals(args[0])) {
+            int port = args.length > 1 ? Integer.parseInt(args[1]) : 8081;
+            MonitoringServer server = new MonitoringServer(port);
+            Runtime.getRuntime().addShutdownHook(new Thread(server::close));
+            server.start();
+            return;
+        }
 
         Properties config = new Properties();
         try (InputStream input = Application.class.getResourceAsStream("/hotel.properties")) {
