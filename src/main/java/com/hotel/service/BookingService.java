@@ -10,7 +10,6 @@ import org.slf4j.LoggerFactory;
 
 public class BookingService {
 
-    // This is an intentionally very long comment line added only to trigger a Checkstyle LineLength violation for the demo experiment of lab 5
     private static final Logger LOGGER = LoggerFactory.getLogger(BookingService.class);
 
     private final BookingRepository repository;
